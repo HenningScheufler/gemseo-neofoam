@@ -3,6 +3,7 @@ name = "gemseo-neofoam"
 version = "0.1.0"
 description = "NeoFOAM cases as GEMSEO disciplines"
 readme = "README.md"
+license = { text = "GPL-3.0-or-later" }
 authors = [{ name = "Henning Scheufler", email = "henning.scheufler@web.de" }]
 requires-python = ">=3.10"
 # neofoam is built from source, so it is not listed here: it must be in the environment.

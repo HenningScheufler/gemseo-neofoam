@@ -65,3 +65,7 @@ pixi run test          # about a minute
 pixi run lint
 pixi run type-check
 ```
+
+## License
+
+GPL-3.0-or-later, see [LICENSE](LICENSE).

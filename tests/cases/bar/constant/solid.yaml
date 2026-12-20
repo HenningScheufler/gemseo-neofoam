@@ -1,0 +1,11 @@
+# A steel bar (1 m x 0.1 m) pulled along x: with nu = 0 the stress is uniform and the
+# elongation is traction * length / E.
+mesh: {type: rectangle, lengths: [1.0, 0.1], cells: [20, 2]}
+material: {E: 200.0e+9, nu: 0.0, rho: 7850.0}
+mechanical:
+  plane: stress
+  thermal_strain: false
+  patches:
+    xmin: {type: fixedComponents, components: [x]}
+    ymin: {type: fixedComponents, components: [y]}
+    xmax: {type: traction, value: [100.0e+6, 0.0]}

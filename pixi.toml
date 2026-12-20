@@ -1,0 +1,26 @@
+[workspace]
+authors = ["Henning Scheufler <henning.scheufler@web.de>"]
+channels = ["conda-forge"]
+name = "gemseo-neofoam"
+platforms = ["linux-64"]
+version = "0.1.0"
+
+# The tests run real solves in neofoam_fem's pixi environment (dolfinx, GEMSEO, NeoFOAM built
+# against this OpenFOAM), as NeoFOAM is built from source. Set the variables to use another one.
+[activation.env]
+NEOFOAM_BASHRC = "${NEOFOAM_BASHRC:-$HOME/OpenFOAM/OpenFOAM-v2406/etc/bashrc}"
+NEOFOAM_FEM_ENV = "${NEOFOAM_FEM_ENV:-$PIXI_PROJECT_ROOT/../neofoam_mechanics/.pixi/envs/default}"
+
+# This environment itself only holds the lint and type-check tools.
+[dependencies]
+python = "3.12.*"
+numpy = "*"
+pydantic = ">=2.7"
+ruff = "0.14.2.*"
+mypy = "*"
+
+[tasks]
+test = "bash scripts/test.sh"
+lint = "ruff check src tests && ruff format --check src tests"
+format = "ruff format src tests && ruff check --fix src tests"
+type-check = "mypy"

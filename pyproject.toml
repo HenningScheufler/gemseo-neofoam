@@ -1,0 +1,44 @@
+[project]
+name = "gemseo-neofoam"
+version = "0.1.0"
+description = "NeoFOAM cases as GEMSEO disciplines"
+readme = "README.md"
+authors = [{ name = "Henning Scheufler", email = "henning.scheufler@web.de" }]
+requires-python = ">=3.10"
+# neofoam is built from source, so it is not listed here: it must be in the environment.
+dependencies = ["gemseo>=6.3,<7", "numpy", "pydantic>=2.7"]
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gemseo_neofoam = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.mypy]
+files = ["src"]
+python_version = "3.12"
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["gemseo", "gemseo.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+# gemseo is not in the lint environment, so its Discipline is Any there
+module = ["gemseo_neofoam.discipline"]
+disallow_subclassing_any = false

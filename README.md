@@ -44,6 +44,7 @@ The complete case is [tests/cases/bar_case.py](tests/cases/bar_case.py).
 
 - Every evaluation runs in its own folder `runs/run-*`, which keeps the case, the solver log,
   the inputs and the outputs.
+- `processes=4` runs every solve on four MPI processes, for a solver that supports it.
 - A repeated point is solved again unless the discipline has a GEMSEO cache:
   `discipline.set_cache("HDF5Cache", hdf_file_path="cache.h5")`. Delete the cache file after
   changing the case.

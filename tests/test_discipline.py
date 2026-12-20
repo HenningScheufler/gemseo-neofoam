@@ -15,6 +15,7 @@ from numpy import array
 from numpy.testing import assert_allclose
 
 from gemseo_neofoam import EvaluationError, NeoFoamDiscipline
+from gemseo_neofoam.evaluation import Case
 
 SOLVER_TOLERANCE = 1e-8
 
@@ -51,6 +52,12 @@ def test_execute_solves_the_case_at_the_inputs(discipline: NeoFoamDiscipline) ->
 
     assert_allclose(outputs["elongation"], [1.5], rtol=SOLVER_TOLERANCE)
     assert_allclose(outputs["stress"], [150.0], rtol=SOLVER_TOLERANCE)
+
+
+def test_several_processes_start_the_solver_with_mpi() -> None:
+    case = Case(bar, "fenicsxsolid", response, processes=4)
+
+    assert case.command() == "mpirun --bind-to none -n 4 neofoam solver fenicsxsolid".split()
 
 
 def test_execute_keeps_the_run_folder(discipline: NeoFoamDiscipline, tmp_path: Path) -> None:

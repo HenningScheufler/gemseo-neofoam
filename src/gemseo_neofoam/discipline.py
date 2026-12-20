@@ -47,6 +47,7 @@ class NeoFoamDiscipline(Discipline):
         read: Callable[[Path], Variables],
         run_root: Path | str,
         gradients: Callable[[Path, Any], Gradients] | None = None,
+        processes: int = 1,
     ) -> None:
         """
         Args:
@@ -56,9 +57,11 @@ class NeoFoamDiscipline(Discipline):
             run_root: The folder the evaluations run in.
             gradients: The function from the solved case's folder and the inputs to the
                 derivative of every output by every input.
+            processes: The MPI processes of one solve; more than one needs a solver that
+                runs in parallel and ``mpirun`` on the path.
         """
         super().__init__(build.__name__)
-        self._case = Case(build, solver, read, gradients)
+        self._case = Case(build, solver, read, gradients, processes)
         self._inputs = _variables(build, next(iter(inspect.signature(build).parameters)))
         self._run_root = Path(run_root).resolve()
         values = defaults(self._inputs)

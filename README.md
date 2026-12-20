@@ -47,10 +47,12 @@ The complete case is [tests/cases/bar_case.py](tests/cases/bar_case.py).
 - A repeated point is solved again unless the discipline has a GEMSEO cache:
   `discipline.set_cache("HDF5Cache", hdf_file_path="cache.h5")`. Delete the cache file after
   changing the case.
+- An input can have many values, such as a density per cell: `density: tuple[Density, ...]`,
+  with `Density = Annotated[float, Field(ge=0.0, le=1.0)]`.
 - A point that cannot be built or solved raises `EvaluationError`: a DOE skips it, an
   optimisation stops.
 - For derivatives, pass `gradients=`, a function from the solved case and its inputs to
-  `{"stress": {"traction": ...}, ...}`. neofoam_fem's `shape_gradient` supplies them for shapes
+  `{"stress": {"traction": ...}, ...}`. neofoam_fem's `adjoint` model supplies them for shapes
   by automatic differentiation. Without it, use finite differences as above or a gradient-free
   algorithm.
 

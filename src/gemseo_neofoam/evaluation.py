@@ -7,13 +7,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, TypeAlias
 
+from numpy import float64
+from numpy.typing import NDArray
+
 from gemseo_neofoam.variables import Variables
 
 _LOG_LINES_SHOWN = 20
 
 
-#: The derivative of every output (outer key) with respect to every input (inner key).
-Gradients: TypeAlias = Mapping[str, Mapping[str, float]]
+#: The derivative of every output (outer key) with respect to every input (inner key), an
+#: array for a tuple input.
+Gradients: TypeAlias = Mapping[str, Mapping[str, float | NDArray[float64]]]
 
 
 class CasePipeline(Protocol):

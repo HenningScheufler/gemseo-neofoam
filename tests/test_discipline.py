@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
-from bar_case import bar, gradients, response
+from bar_case import bar, bar_on_ropes, gradients, response, rope_gradients
 from gemseo import create_scenario
 from gemseo.algos.design_space import DesignSpace
 from numpy import array
@@ -80,6 +80,15 @@ def test_given_gradients_are_the_discipline_s_derivatives(tmp_path: Path) -> Non
     assert discipline.check_jacobian(
         {"traction": array([50.0]), "youngs_modulus": array([200.0])}, step=1e-3, threshold=1e-4
     )
+
+
+def test_a_tuple_input_has_a_derivative_per_item(tmp_path: Path) -> None:
+    discipline = NeoFoamDiscipline(bar_on_ropes, "fenicsxsolid", response, tmp_path, rope_gradients)
+
+    assert discipline.check_jacobian(
+        {"pulls": array([40.0, 20.0, 10.0])}, step=1e-3, threshold=1e-4
+    )
+    assert discipline.jac["elongation"]["pulls"].shape == (1, 3)
 
 
 def test_optimisation_with_gradients_solves_once_per_point(tmp_path: Path) -> None:

@@ -49,7 +49,10 @@ The complete case is [tests/cases/bar_case.py](tests/cases/bar_case.py).
   changing the case.
 - A point that cannot be built or solved raises `EvaluationError`: a DOE skips it, an
   optimisation stops.
-- There are no derivatives. Use finite differences or a gradient-free algorithm.
+- For derivatives, pass `gradients=`, a function from the solved case and its inputs to
+  `{"stress": {"traction": ...}, ...}`. neofoam_fem's `shape_gradient` supplies them for shapes
+  by automatic differentiation. Without it, use finite differences as above or a gradient-free
+  algorithm.
 
 ## Develop
 

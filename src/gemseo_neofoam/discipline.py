@@ -8,7 +8,7 @@ from typing import Any, get_type_hints
 from gemseo.core.discipline import Discipline
 from numpy import array
 
-from gemseo_neofoam.evaluation import Case, CasePipeline, evaluate
+from gemseo_neofoam.evaluation import Case, CasePipeline, Gradients, evaluate
 from gemseo_neofoam.variables import Variables, at_point, defaults
 
 
@@ -22,8 +22,13 @@ class NeoFoamDiscipline(Discipline):
     Every evaluation solves in a new folder of *run_root* (see :func:`evaluation.evaluate`);
     GEMSEO's own caches avoid repeated solves, also across sessions
     (``discipline.set_cache("HDF5Cache", hdf_file_path="cache.h5")``).
-    It has no derivatives: use a gradient-free algorithm or GEMSEO's finite differences.
-    For a parallel DOE, *build* and *read* must be module-level functions. Example::
+
+    *gradients*, if given, gets the solved case's folder and the inputs, and returns the
+    derivative of every output by every input, ``{"peak": {"width": ...}}``; GEMSEO's
+    gradient-based algorithms then use it. Without it, use a gradient-free algorithm or
+    GEMSEO's finite differences.
+
+    For a parallel DOE, all three must be module-level functions. Example::
 
         def plate(hole: Hole) -> Pipeline:
             return from_template("case") | patch("constant/solid.yaml", {...: hole.width})
@@ -40,6 +45,7 @@ class NeoFoamDiscipline(Discipline):
         solver: str,
         read: Callable[[Path], Variables],
         run_root: Path | str,
+        gradients: Callable[[Path, Any], Gradients] | None = None,
     ) -> None:
         """
         Args:
@@ -47,9 +53,11 @@ class NeoFoamDiscipline(Discipline):
             solver: The solver's name, as in ``neofoam solver NAME``.
             read: The function from the solved case's folder to the outputs.
             run_root: The folder the evaluations run in.
+            gradients: The function from the solved case's folder and the inputs to the
+                derivative of every output by every input.
         """
         super().__init__(build.__name__)
-        self._case = Case(build, solver, read)
+        self._case = Case(build, solver, read, gradients)
         self._inputs = _variables(build, next(iter(inspect.signature(build).parameters)))
         self._run_root = Path(run_root).resolve()
         values = defaults(self._inputs)
@@ -59,7 +67,15 @@ class NeoFoamDiscipline(Discipline):
 
     def _run(self, input_data: Mapping[str, Any]) -> dict[str, Any]:
         values = {name: float(input_data[name][0]) for name in self._inputs.model_fields}
-        outputs = evaluate(self._case, at_point(self._inputs, values), self._run_root)
+        point = at_point(self._inputs, values)
+        outputs, gradients = evaluate(self._case, point, self._run_root)
+        if gradients is not None:
+            # computed with the outputs, so GEMSEO's caches keep both of the same run
+            self.jac = {
+                output: {name: array([[gradients[output][name]]]) for name in values}
+                for output in outputs.model_dump()
+            }
+            self._has_jacobian = True
         return {name: array([value]) for name, value in outputs.model_dump().items()}
 
 

@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
-from bar_case import bar, response
+from bar_case import bar, gradients, response
 from gemseo import create_scenario
 from gemseo.algos.design_space import DesignSpace
 from numpy import array
@@ -71,6 +71,33 @@ def test_hdf5_cache_avoids_a_second_solve_in_a_new_session(tmp_path: Path) -> No
         discipline.execute({"traction": array([50.0])})
 
     assert len(list((tmp_path / "runs").iterdir())) == 1
+
+
+def test_given_gradients_are_the_discipline_s_derivatives(tmp_path: Path) -> None:
+    """check_jacobian compares them with GEMSEO's finite differences of real solves."""
+    discipline = NeoFoamDiscipline(bar, "fenicsxsolid", response, tmp_path, gradients)
+
+    assert discipline.check_jacobian(
+        {"traction": array([50.0]), "youngs_modulus": array([200.0])}, step=1e-3, threshold=1e-4
+    )
+
+
+def test_optimisation_with_gradients_solves_once_per_point(tmp_path: Path) -> None:
+    """Finite differences would solve a second time at every point."""
+    discipline = NeoFoamDiscipline(bar, "fenicsxsolid", response, tmp_path, gradients)
+    scenario = create_scenario(
+        [discipline],
+        "stress",
+        traction_space(),
+        formulation_name="DisciplinaryOpt",
+        maximize_objective=True,
+    )
+    scenario.add_constraint("elongation", constraint_type="ineq", value=0.4)
+
+    scenario.execute(algo_name="SLSQP", max_iter=10)
+
+    assert_allclose(scenario.optimization_result.x_opt, [80.0], rtol=1e-3)
+    assert len(list(tmp_path.iterdir())) == len(scenario.formulation.optimization_problem.database)
 
 
 def test_failed_solve_raises_with_the_end_of_the_log(discipline: NeoFoamDiscipline) -> None:

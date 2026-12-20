@@ -2,14 +2,18 @@
 
 import subprocess
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeAlias
 
 from gemseo_neofoam.variables import Variables
 
 _LOG_LINES_SHOWN = 20
+
+
+#: The derivative of every output (outer key) with respect to every input (inner key).
+Gradients: TypeAlias = Mapping[str, Mapping[str, float]]
 
 
 class CasePipeline(Protocol):
@@ -29,21 +33,22 @@ class EvaluationError(ValueError):
 
 @dataclass(frozen=True)
 class Case:
-    """A parametrised NeoFOAM case: how to build, solve and read it."""
+    """A parametrised NeoFOAM case: how to build, solve and read it, maybe with gradients."""
 
     build: Callable[[Any], CasePipeline]
     solver: str
     read: Callable[[Path], Variables]
+    gradients: Callable[[Path, Any], Gradients] | None = None
 
 
-def evaluate(case: Case, inputs: Variables, run_root: Path) -> Variables:
-    """Run *case* at *inputs* in a new folder of *run_root* and return its outputs.
+def evaluate(case: Case, inputs: Variables, run_root: Path) -> tuple[Variables, Gradients | None]:
+    """Run *case* at *inputs* in a new folder of *run_root*; its outputs and their gradients.
 
     The folder keeps the case, ``log.solver``, ``inputs.json`` and ``outputs.json``. Every
     call solves, also for inputs seen before; concurrent calls do not share a folder.
     Example::
 
-        outputs = evaluate(Case(build, "fenicsxsolid", read), Hole(), Path("runs"))
+        outputs, _ = evaluate(Case(build, "fenicsxsolid", read), Hole(), Path("runs"))
     """
     run_root.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="run-", dir=run_root))
@@ -55,7 +60,9 @@ def evaluate(case: Case, inputs: Variables, run_root: Path) -> Variables:
     _solve(case.solver, folder)
     outputs = case.read(folder / "case")
     _write(folder / "outputs.json", outputs)
-    return outputs
+    if case.gradients is None:
+        return outputs, None
+    return outputs, case.gradients(folder / "case", inputs)
 
 
 def _solve(solver: str, folder: Path) -> None:

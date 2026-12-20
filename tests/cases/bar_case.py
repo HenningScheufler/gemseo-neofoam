@@ -37,3 +37,15 @@ def response(case: Path) -> Response:
         elongation = data["PointData/D_x"][:].max()
         stress = data["CellData/von_mises"][:].max()
     return Response(elongation=elongation * 1e3, stress=stress / 1e6)
+
+
+def gradients(case: Path, load: Load) -> dict[str, dict[str, float]]:
+    """By hand: the elongation is traction / stiffness, the stress the traction."""
+    solved = response(case)
+    return {
+        "elongation": {
+            "traction": solved.elongation / load.traction,
+            "youngs_modulus": -solved.elongation / load.youngs_modulus,
+        },
+        "stress": {"traction": 1.0, "youngs_modulus": 0.0},
+    }

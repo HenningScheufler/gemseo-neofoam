@@ -24,7 +24,8 @@ class NeoFoamDiscipline(Discipline):
     (``discipline.set_cache("HDF5Cache", hdf_file_path="cache.h5")``).
 
     *gradients*, if given, gets the solved case's folder and the inputs, and returns the
-    derivative of every output by every input, ``{"peak": {"width": ...}}``; GEMSEO's
+    derivative of every output by every input, ``{"peak": {"width": ...}}`` (an array for a
+    tuple input); GEMSEO's
     gradient-based algorithms then use it. Without it, use a gradient-free algorithm or
     GEMSEO's finite differences.
 
@@ -46,6 +47,7 @@ class NeoFoamDiscipline(Discipline):
         read: Callable[[Path], Variables],
         run_root: Path | str,
         gradients: Callable[[Path, Any], Gradients] | None = None,
+        processes: int = 1,
     ) -> None:
         """
         Args:
@@ -55,24 +57,26 @@ class NeoFoamDiscipline(Discipline):
             run_root: The folder the evaluations run in.
             gradients: The function from the solved case's folder and the inputs to the
                 derivative of every output by every input.
+            processes: The MPI processes of one solve; more than one needs a solver that
+                runs in parallel and ``mpirun`` on the path.
         """
         super().__init__(build.__name__)
-        self._case = Case(build, solver, read, gradients)
+        self._case = Case(build, solver, read, gradients, processes)
         self._inputs = _variables(build, next(iter(inspect.signature(build).parameters)))
         self._run_root = Path(run_root).resolve()
         values = defaults(self._inputs)
         self.io.input_grammar.update_from_names(list(values))
         self.io.output_grammar.update_from_names(list(_variables(read, "return").model_fields))
-        self.default_input_data = {name: array([value]) for name, value in values.items()}
+        self.default_input_data = values
 
     def _run(self, input_data: Mapping[str, Any]) -> dict[str, Any]:
-        values = {name: float(input_data[name][0]) for name in self._inputs.model_fields}
-        point = at_point(self._inputs, values)
+        names = list(self._inputs.model_fields)
+        point = at_point(self._inputs, {name: input_data[name] for name in names})
         outputs, gradients = evaluate(self._case, point, self._run_root)
         if gradients is not None:
             # computed with the outputs, so GEMSEO's caches keep both of the same run
             self.jac = {
-                output: {name: array([[gradients[output][name]]]) for name in values}
+                output: {name: array(gradients[output][name]).reshape(1, -1) for name in names}
                 for output in outputs.model_dump()
             }
             self._has_jacobian = True

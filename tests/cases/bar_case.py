@@ -1,9 +1,12 @@
 """A steel bar in tension: pulled with ``traction``, it gets longer by ``elongation``."""
 
 from pathlib import Path
+from typing import Annotated
 
 import h5py
 from neofoam.tooling.casebuild import Pipeline, from_template, patch
+from numpy import full
+from numpy.typing import NDArray
 from pydantic import Field
 
 from gemseo_neofoam import Variables
@@ -48,4 +51,21 @@ def gradients(case: Path, load: Load) -> dict[str, dict[str, float]]:
             "youngs_modulus": -solved.elongation / load.youngs_modulus,
         },
         "stress": {"traction": 1.0, "youngs_modulus": 0.0},
+    }
+
+
+class Ropes(Variables):
+    pulls: tuple[Annotated[float, Field(ge=0.0, le=100.0)], ...] = (50.0, 30.0, 20.0)
+
+
+def bar_on_ropes(ropes: Ropes) -> Pipeline:
+    """The bar pulled by several ropes at once."""
+    return bar(Load(traction=sum(ropes.pulls)))
+
+
+def rope_gradients(case: Path, ropes: Ropes) -> dict[str, dict[str, NDArray]]:
+    by_traction = gradients(case, Load(traction=sum(ropes.pulls)))
+    return {
+        output: {"pulls": full(len(ropes.pulls), by_input["traction"])}
+        for output, by_input in by_traction.items()
     }
